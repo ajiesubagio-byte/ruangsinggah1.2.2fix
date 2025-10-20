@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form Booking & Laporan Keuangan</title>
+<style>
+  body {font-family: Arial, sans-serif; background:#f4f4f4; margin:0; padding:20px;}
+  h2 {text-align:center; color:#333;}
+  form, .section {background:#fff; padding:15px; margin-bottom:20px; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,0.1);}
+  label {display:block; margin-top:10px;}
+  input, select, button {padding:8px; margin-top:5px; width:100%; box-sizing:border-box;}
+  table {width:100%; border-collapse:collapse; margin-top:10px;}
+  th, td {border:1px solid #ccc; padding:8px; text-align:left;}
+  th {background:#1976d2; color:white;}
+  button {cursor:pointer; border:none; border-radius:4px;}
+  .btn-primary {background:#1976d2; color:white;}
+  .btn-danger {background:#e53935; color:white;}
+  .totalBox {text-align:right; font-weight:bold; margin-top:10px;}
+</style>
+</head>
+<body>
+
+<h2>?? Form Booking Kamar & Laporan Keuangan</h2>
+
+<div class="section">
+  <h3>Tambah Booking</h3>
+  <label>Nama:</label>
+  <input type="text" id="nama">
+  
+  <label>Nomor Kamar:</label>
+  <input type="text" id="nomorKamar" placeholder="Contoh: 101 atau A1">
+  
+  <label>Tanggal:</label>
+  <input type="date" id="tanggal">
+  
+  <label>Jam Masuk:</label>
+  <input type="time" id="jamMasuk">
+  
+  <label>Jam Keluar:</label>
+  <input type="time" id="jamKeluar">
+  
+  <label>Harga (Rp):</label>
+  <input type="number" id="harga">
+  
+  <label>Pembayaran:</label>
+  <select id="pembayaran">
+    <option value="Tunai">Tunai</option>
+    <option value="Transfer">Transfer</option>
+  </select>
+  
+  <button class="btn-primary" onclick="simpanBooking()">?? Simpan Booking</button>
+</div>
+
+<div class="section">
+  <h3>Filter Data Booking</h3>
+  <label>Nomor Kamar:</label>
+  <input type="text" id="filterKamar" placeholder="Contoh: 101">
+  
+  <label>Tanggal:</label>
+  <input type="date" id="filterTanggal">
+  <button class="btn-primary" onclick="loadBooking()">Tampilkan Data</button>
+
+  <table id="tabelBooking">
+    <thead>
+      <tr>
+        <th>Nama</th>
+        <th>Nomor Kamar</th>
+        <th>Tanggal</th>
+        <th>Jam Masuk</th>
+        <th>Jam Keluar</th>
+        <th>Harga</th>
+        <th>Pembayaran</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h3>Laporan Keuangan</h3>
+  <label>Periode Awal:</label>
+  <input type="date" id="awal">
+  <label>Periode Akhir:</label>
+  <input type="date" id="akhir">
+  <button class="btn-primary" onclick="loadLaporan()">Tampilkan</button>
+
+  <table id="tabelLaporan">
+    <thead>
+      <tr>
+        <th>Tanggal</th>
+        <th>Nama</th>
+        <th>Nomor Kamar</th>
+        <th>Harga Asli</th>
+        <th>Potongan</th>
+        <th>Harga Bersih</th>
+        <th>Pembayaran</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="totalBox" id="totalPendapatan">Total Pendapatan: Rp 0</div>
+</div>
+
+<script>
+const scriptURL = "https://script.google.com/macros/s/AKfycbzajfmxFp6vdtEFkwPenj-fA-KnLQvFmBH05pmXiWizsBbg-ZpP3QzRbYqDnFoHC28z/exec";
+
+// Simpan data ke spreadsheet
+function simpanBooking() {
+  const data = {
+    action: "addBooking",
+    nama: document.getElementById("nama").value,
+    nomorKamar: document.getElementById("nomorKamar").value,
+    tanggal: document.getElementById("tanggal").value,
+    jamMasuk: document.getElementById("jamMasuk").value,
+    jamKeluar: document.getElementById("jamKeluar").value,
+    harga: document.getElementById("harga").value,
+    pembayaran: document.getElementById("pembayaran").value
+  };
+
+  fetch(scriptURL, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+  .then(res => res.json())
+  .then(() => {
+    alert("Booking berhasil disimpan!");
+    loadBooking();
+  })
+  .catch(err => alert("Gagal menyimpan: " + err));
+}
+
+// Ambil data booking
+function loadBooking() {
+  const kamar = document.getElementById("filterKamar").value;
+  const tanggal = document.getElementById("filterTanggal").value;
+
+  let url = `${scriptURL}?action=getBooking`;
+  if (kamar) url += `&nomorKamar=${encodeURIComponent(kamar)}`;
+  if (tanggal) url += `&tanggal=${encodeURIComponent(tanggal)}`;
+
+  fetch(url)
+  .then(res => res.json())
+  .then(data => {
+    const tbody = document.querySelector("#tabelBooking tbody");
+    tbody.innerHTML = "";
+    data.forEach((item, i) => {
+      const row = `<tr>
+        <td>${item.nama}</td>
+        <td>${item.nomorKamar}</td>
+        <td>${item.tanggal}</td>
+        <td>${formatJam(item.jamMasuk)}</td>
+        <td>${formatJam(item.jamKeluar)}</td>
+        <td>${item.harga}</td>
+        <td>${item.pembayaran}</td>
+        <td><button class="btn-danger" onclick="hapusBooking(${i})">Hapus</button></td>
+      </tr>`;
+      tbody.innerHTML += row;
+    });
+  });
+}
+
+// Hapus data
+function hapusBooking(i) {
+  if (!confirm("Yakin ingin hapus data ini?")) return;
+
+  const row = document.querySelector("#tabelBooking tbody").rows[i];
+  const data = {
+    action: "deleteBooking",
+    nama: row.cells[0].innerText.trim(),
+    nomorKamar: row.cells[1].innerText.trim(),
+    tanggal: row.cells[2].innerText.trim()
+  };
+
+  fetch(scriptURL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(res => res.json())
+  .then(r => {
+    alert(r.message);
+    loadBooking();
+  })
+  .catch(err => alert("Gagal hapus: " + err));
+}
+
+
+// Ambil laporan
+function loadLaporan() {
+  const awal = document.getElementById("awal").value;
+  const akhir = document.getElementById("akhir").value;
+
+  fetch(`${scriptURL}?action=getLaporan&awal=${awal}&akhir=${akhir}`)
+  .then(res => res.json())
+  .then(data => {
+    const tbody = document.querySelector("#tabelLaporan tbody");
+    tbody.innerHTML = "";
+    let total = 0;
+
+    data.forEach(item => {
+      const hargaAsli = Number(item.harga);
+      const potongan = 25000;
+      const hargaBersih = Math.max(0, hargaAsli - potongan);
+      total += hargaBersih;
+
+      const row = `<tr>
+        <td>${item.tanggal}</td>
+        <td>${item.nama}</td>
+        <td>${item.nomorKamar}</td>
+        <td>${hargaAsli}</td>
+        <td>${potongan}</td>
+        <td>${hargaBersih}</td>
+        <td>${item.pembayaran}</td>
+      </tr>`;
+      tbody.innerHTML += row;
+    });
+
+    document.getElementById("totalPendapatan").innerText =
+      "Total Pendapatan: Rp " + total.toLocaleString("id-ID");
+  });
+}
+
+// Format jam ke HH:mm
+function formatJam(val) {
+  if (!val) return "";
+  try {
+    const d = new Date(val);
+    const jam = d.getHours().toString().padStart(2, "0");
+    const menit = d.getMinutes().toString().padStart(2, "0");
+    return `${jam}:${menit}`;
+  } catch (err) {
+    return val;
+  }
+}
+
+window.onload = loadBooking;
+</script>
+</body>
+</html>
